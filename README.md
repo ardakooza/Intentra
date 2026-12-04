@@ -7,12 +7,13 @@ Intentra is a lightweight, modular framework that matches natural-language input
 ## Features
 
 - **Simple API:** register intents and analyze text with a small interface.
-- **Fuzzy matching:** tolerate small spelling differences with [RapidFuzz](https://github.com/rapidfuzz/RapidFuzz).
+- **Fuzzy matching:** tolerate small spelling differences with [RapidFuzz](https://github.com/rapidfuzz/RapidFuzz), compared on whole-word windows so short or partial input does not produce false matches.
 - **Pattern weights:** assign different strengths to phrases belonging to the same intent.
 - **Candidate ranking:** rank matched intents by their calculated confidence.
 - **Intent priority:** break confidence ties using an explicit priority value.
 - **Semantic matching (optional):** recognize paraphrases using multilingual sentence embeddings.
 - **Decision trace:** inspect how each decision was reached.
+- **Duplicate registration warning:** re-registering an intent name emits a `UserWarning` before replacing it.
 - **Structured output:** access results as Python objects, dictionaries, or JSON.
 - **No LLM API required:** the core runs locally; semantic mode uses a local embedding model.
 
@@ -25,8 +26,8 @@ pip install intentra
 For local development:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/intentra.git
-cd intentra
+git clone https://github.com/ardakooza/Intentra.git
+cd Intentra
 pip install -e ".[dev]"
 ```
 
@@ -72,7 +73,15 @@ print(result)
 
 Increase the threshold to make matching stricter; decrease it to accept more variation. Fuzzy matching is not semantic understanding: it detects textual similarity and may not recognize unrelated wording with the same meaning.
 
+### How fuzzy matching works (since 0.6.0)
 
+The pattern is compared with windows of consecutive words from the input, using a full-string similarity ratio. This has three consequences:
+
+- **Partial input is not a full match.** Input such as `"play"`, `"a"` or `"turn off"` no longer matches `"play some music"` or `"turn off my computer"` with confidence `1.0`; their similarity is low and they are rejected. Register a shorter pattern if you want such input to match.
+- **Word extensions are not typos.** If a word is another word plus two or more extra characters (for example Turkish `kapat` vs `kapatma`, a negation), the pair is treated as different words and is not matched fuzzily. One-character differences such as `of`/`off` or `computers`/`computer` are still accepted.
+- **Spacing typos are tolerated.** A missing or extra space (`turnoff my computer`) still matches.
+
+Exact matches are unchanged: a pattern that appears as whole words inside the input has a similarity of `1.0`. Negation in general (for example "don't turn off my computer") is not detected; the phrase is found inside the sentence.
 
 ## Semantic intent engine
 
@@ -140,6 +149,19 @@ engine.register(
 ```
 
 Weights must be between `0.0` and `1.0`. For each intent, Intentra keeps the highest-scoring matching pattern. For fuzzy matches, the pattern's weight is multiplied by the RapidFuzz similarity score.
+
+## Re-registering an intent
+
+Intent names are unique. Registering a name that already exists replaces its patterns and priority, and Intentra emits a `UserWarning` so the replacement is not silent:
+
+```python
+engine.register(name="a", patterns=["foo bar"])
+engine.register(name="a", patterns=["baz qux"])
+# UserWarning: Intent 'a' is already registered; its patterns and priority
+# were replaced by the new registration.
+```
+
+To treat the warning as an error, use `warnings.simplefilter("error", UserWarning)`; to silence it, filter it with the standard `warnings` module.
 
 ## Intent priority
 
@@ -229,7 +251,7 @@ Decision tracing is enabled by default and does not require an LLM. It is an ins
 }
 ```
 
-`match_type` is `exact` or `fuzzy`. Candidate confidence is the pattern weight multiplied by textual similarity. Exact matches have a similarity of `1.0`.
+`match_type` is `exact`, `fuzzy` or `semantic`. Candidate confidence is the pattern weight multiplied by textual similarity. Exact matches have a similarity of `1.0`.
 
 ## Result statuses
 
@@ -246,16 +268,26 @@ pip install -e ".[dev]"
 pytest
 ```
 
+## Changelog
+
+### 0.6.0
+
+- Fuzzy matching now compares whole-word windows instead of substrings. Short or partial input (`"a"`, `"play"`, `"turn off"`) no longer matches longer patterns with confidence `1.0`.
+- Word extensions such as `kapat` / `kapatma` are no longer accepted as typos.
+- Registering an existing intent name now emits a `UserWarning`.
+- `__version__` and `pyproject.toml` are both `0.6.0`.
+
 ## Roadmap
 
 Intentra is being developed incrementally. Planned components include:
 
 - Trainable intent classifiers and custom model support.
 - Context-aware intent analysis.
+- Negation handling.
 - Expanded multilingual processing.
 - Decision trace filtering and evaluation tools.
 
-Semantic matching, trainable classifiers, and contextual reasoning are not part of the current release.
+Optional semantic matching is available. Trainable classifiers and contextual reasoning are not part of the current release.
 
 ## License
 

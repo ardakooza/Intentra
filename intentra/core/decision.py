@@ -67,15 +67,71 @@ class DecisionEngine:
         self.semantic_engine = semantic_engine
         self.semantic_threshold = float(semantic_threshold)
 
-    def _score_pattern(self, normalized_input: str, pattern: str):
-        normalized_pattern = normalize(pattern)
+    @staticmethod
+    def _has_suffix_extension(pattern_tokens, window_tokens) -> bool:
+        """True if a token is the other token plus 2+ extra characters.
+
+        Such pairs (for example "kapat" vs "kapatma") are different words,
+        not typos, so they must not be accepted as fuzzy matches.
+        """
+        for left, right in zip(pattern_tokens, window_tokens):
+            if left == right:
+                continue
+            if (
+                (left.startswith(right) or right.startswith(left))
+                and abs(len(left) - len(right)) >= 2
+            ):
+                return True
+        return False
+
+    def _fuzzy_similarity(self, normalized_pattern: str, normalized_input: str) -> float:
+        """Best whole-word-window similarity between a pattern and the input.
+
+        The pattern is compared with windows of consecutive input words
+        (pattern length -1, +0, +1 words; the -1/+1 sizes only when the
+        text length differs by at most one character, i.e. a spacing typo) using a full-string ratio. Unlike a
+        substring score, a short input such as "play" no longer matches a
+        longer pattern such as "play some music" with full confidence.
+        """
+        pattern_tokens = normalized_pattern.split()
+        input_tokens = normalized_input.split()
+        if not pattern_tokens or not input_tokens:
+            return 0.0
+
+        count = len(pattern_tokens)
+        sizes = {
+            min(size, len(input_tokens))
+            for size in (max(1, count - 1), count, count + 1)
+        }
+
+        best = 0.0
+        for size in sizes:
+            for start in range(len(input_tokens) - size + 1):
+                window = input_tokens[start:start + size]
+                if len(window) == count and self._has_suffix_extension(
+                    pattern_tokens, window
+                ):
+                    continue
+                candidate_text = " ".join(window)
+                # A different word count is only plausible for a missing or
+                # extra space, which changes the length by one character.
+                if (
+                    len(window) != count
+                    and abs(len(candidate_text) - len(normalized_pattern)) > 1
+                ):
+                    continue
+                similarity = fuzz.ratio(normalized_pattern, candidate_text) / 100.0
+                best = max(best, similarity)
+        return best
+
+    def _score_pattern(self, normalized_input: str, normalized_pattern: str):
         if not normalized_pattern:
             return None
 
         if f" {normalized_pattern} " in f" {normalized_input} ":
             return 1.0, "exact"
 
-        similarity = fuzz.partial_ratio(normalized_pattern, normalized_input) / 100.0
+        similarity = self._fuzzy_similarity(normalized_pattern, normalized_input)
         if similarity >= self.fuzzy_threshold:
             return similarity, "fuzzy"
 
@@ -144,7 +200,7 @@ class DecisionEngine:
                     )
                     continue
 
-                scored = self._score_pattern(normalized_input, pattern.value)
+                scored = self._score_pattern(normalized_input, normalized_pattern)
                 similarity, match_type = scored
 
                 if match_type == "rejected" and self.semantic_engine is not None:

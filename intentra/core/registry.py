@@ -1,5 +1,6 @@
 """In-memory intent registry with weighted patterns and intent priority."""
 
+import warnings
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Union
 
@@ -68,6 +69,13 @@ class IntentRegistry:
             patterns=tuple(cleaned),
             priority=priority,
         )
+        if definition.name in self._intents:
+            warnings.warn(
+                f"Intent '{definition.name}' is already registered; its patterns "
+                "and priority were replaced by the new registration.",
+                UserWarning,
+                stacklevel=3,
+            )
         self._intents[definition.name] = definition
         return definition
 

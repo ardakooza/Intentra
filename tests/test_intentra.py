@@ -305,3 +305,83 @@ def test_semantic_configuration_is_optional_by_default():
     result = engine.analyze("turn off my computer")
     assert result.status == "resolved"
     assert not any(step.stage == "semantic" for step in result.trace)
+
+
+def test_short_input_does_not_fully_match_longer_pattern():
+    engine = Intentra()
+    engine.register(name="music.play", patterns=["play some music"])
+
+    for text in ["a", "play", "mus"]:
+        assert engine.analyze(text).status == "unknown"
+
+
+def test_partial_phrase_is_not_a_full_confidence_match():
+    engine = Intentra()
+    engine.register(name="system.shutdown", patterns=["turn off my computer"])
+    engine.register(name="light.off", patterns=["turn off the lights"])
+
+    assert engine.analyze("turn off").status == "unknown"
+
+
+def test_suffix_extension_is_not_treated_as_typo():
+    engine = Intentra()
+    engine.register(name="pc.close", patterns=["bilgisayarı kapat"])
+
+    assert engine.analyze("bilgisayarı kapatma").status == "unknown"
+    assert engine.analyze("bilgisayarı kapat").status == "resolved"
+
+
+def test_single_character_typos_still_match():
+    engine = Intentra()
+    engine.register(name="system.shutdown", patterns=["turn off my computer"])
+
+    for text in ["turn of my computer", "turn off my computr", "turn off my computers"]:
+        result = engine.analyze(text)
+        assert result.status == "resolved", text
+        assert result.candidates[0].match_type == "fuzzy"
+
+
+def test_reregistering_an_intent_warns_and_replaces():
+    engine = Intentra()
+    engine.register(name="a", patterns=["foo bar"])
+
+    with pytest.warns(UserWarning, match="already registered"):
+        engine.register(name="a", patterns=["baz qux"])
+
+    assert engine.analyze("foo bar").status == "unknown"
+    assert engine.analyze("baz qux").status == "resolved"
+
+
+def test_first_registration_does_not_warn():
+    import warnings
+
+    engine = Intentra()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        engine.register(name="a", patterns=["foo bar"])
+
+
+def test_package_and_project_versions_match():
+    import re
+    from pathlib import Path
+
+    import intentra
+
+    pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    declared = re.search(r'^version = "([^"]+)"', pyproject.read_text(), re.M).group(1)
+    assert intentra.__version__ == declared == "0.6.0"
+
+
+def test_partial_word_prefix_does_not_match_other_intent():
+    engine = Intentra()
+    engine.register(name="pc.close", patterns=["bilgisayarı kapat"])
+    engine.register(name="pc.open", patterns=["bilgisayarı aç"])
+
+    assert engine.analyze("bilgisayarı kapatma").status == "unknown"
+
+
+def test_missing_space_typo_still_matches():
+    engine = Intentra()
+    engine.register(name="system.shutdown", patterns=["turn off my computer"])
+
+    assert engine.analyze("turnoff my computer").status == "resolved"

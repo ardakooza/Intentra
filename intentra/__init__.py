@@ -3,4 +3,4 @@
 from .engine import Intentra
 
 __all__ = ["Intentra"]
-__version__ = "0.1.0"
+__version__ = "0.6.0"
