@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "intentra"
+version = "0.5.0"
+description = "A modular intent recognition framework for AI agents"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Intentra Contributors" }]
+dependencies = ["rapidfuzz>=3.0,<4.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+semantic = ["sentence-transformers>=3.0,<6.0"]
+
+[tool.setuptools.packages.find]
+include = ["intentra*"]
