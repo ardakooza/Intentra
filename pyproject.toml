@@ -4,17 +4,48 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "intentra"
-version = "0.6.0"
+version = "0.9.3"
 description = "A modular intent recognition framework for AI agents"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "Intentra Contributors" }]
+authors = [{ name = "Arda Koza", email = "ardakooza@gmail.com" }]
+keywords = [
+    "intent recognition", "nlu", "chatbot", "ai agents",
+    "fuzzy matching", "entity extraction", "turkish",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Text Processing :: Linguistic",
+    "Typing :: Typed",
+]
 dependencies = ["rapidfuzz>=3.0,<4.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 semantic = ["sentence-transformers>=3.0,<6.0"]
 
+[project.urls]
+Homepage = "https://github.com/ardakooza/Intentra"
+Repository = "https://github.com/ardakooza/Intentra"
+Issues = "https://github.com/ardakooza/Intentra/issues"
+Changelog = "https://github.com/ardakooza/Intentra#changelog"
+
 [tool.setuptools.packages.find]
 include = ["intentra*"]
+
+[tool.setuptools.package-data]
+intentra = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
